@@ -46,6 +46,7 @@ class UpdatePromptRequest extends FormRequest
             function (Validator $validator): void {
                 $this->rejectOversizedJson($validator, 'stats');
                 $this->rejectOversizedJson($validator, 'request_payload');
+                $this->rejectRawImageBytes($validator, 'request_payload');
             },
         ];
     }
@@ -60,6 +61,23 @@ class UpdatePromptRequest extends FormRequest
 
         if ($encoded !== false && strlen($encoded) > StorePromptRequest::MAX_JSON_BYTES) {
             $validator->errors()->add($field, "The {$field} field must not exceed ".StorePromptRequest::MAX_JSON_BYTES.' bytes when encoded as JSON.');
+        }
+    }
+
+    /**
+     * The client strips image bytes before storing the request mirror; the size limit alone
+     * no longer catches a raw data URL, so reject it explicitly.
+     */
+    private function rejectRawImageBytes(Validator $validator, string $field): void
+    {
+        if (! $this->exists($field) || $this->input($field) === null) {
+            return;
+        }
+
+        $encoded = json_encode($this->input($field));
+
+        if ($encoded !== false && preg_match('#data:image/[a-z+.-]+;base64,#i', $encoded) === 1) {
+            $validator->errors()->add($field, "The {$field} field must not contain raw image data.");
         }
     }
 }
