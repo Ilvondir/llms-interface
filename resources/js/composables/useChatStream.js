@@ -137,7 +137,8 @@ export function useChatStream() {
 
         streamError.value = null;
         isStreaming.value = true;
-        abortController = new AbortController();
+        const controller = new AbortController();
+        abortController = controller;
 
         const startedAt = performance.now();
         let firstTokenAt = null;
@@ -190,7 +191,7 @@ export function useChatStream() {
             const response = await fetch(route('chat.stream'), {
                 method: 'POST',
                 credentials: 'same-origin',
-                signal: abortController.signal,
+                signal: controller.signal,
                 headers: {
                     'Content-Type': 'application/json',
                     Accept: 'text/event-stream',
@@ -333,7 +334,8 @@ export function useChatStream() {
 
             await onFinish?.({ content, reasoning, stats });
         } catch (error) {
-            if (error?.name === 'AbortError') {
+            // Browsers differ in what a cancelled body read throws, so also trust the signal.
+            if (error?.name === 'AbortError' || controller.signal.aborted) {
                 ({ content, reasoning } = publish());
                 onThinking?.(false);
                 await onFinish?.({ content, reasoning, stats: null, aborted: true });
@@ -347,7 +349,10 @@ export function useChatStream() {
             }
         } finally {
             isStreaming.value = false;
-            abortController = null;
+
+            if (abortController === controller) {
+                abortController = null;
+            }
         }
     };
 

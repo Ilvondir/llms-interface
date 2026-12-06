@@ -16,9 +16,13 @@ final class ChatContentLimits
     /**
      * Legacy alias used by prompt FormRequests for non-image text fields (reasoning, etc.).
      */
-    public const MAX_TEXT_CHARS = 100_000;
+    public const MAX_TEXT_CHARS = 500_000;
 
-    public const MAX_JSON_BYTES = 100_000;
+    /**
+     * Max JSON-encoded size of stats / request_payload on a stored prompt. The request payload
+     * mirrors the whole upstream request (history + MCP tool schemas), so long chats exceed 100 KB.
+     */
+    public const MAX_JSON_BYTES = 2_000_000;
 
     public const MAX_IMAGES_PER_MESSAGE = 1;
 

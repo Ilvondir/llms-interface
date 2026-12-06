@@ -301,6 +301,8 @@ onMounted(() => {
     }
 });
 
+const INTERRUPTED_MESSAGE = 'Response interrupted — stopped before it finished.';
+
 const sendMessage = async (payload) => {
     const text = typeof payload === 'string' ? payload : (payload?.text ?? '');
     const imageDataUrl = typeof payload === 'string' ? null : (payload?.imageDataUrl ?? null);
@@ -581,33 +583,44 @@ const sendMessage = async (payload) => {
                     : 'MCP tools unavailable — continuing without tools.';
                 toast.warning(message);
             },
-            onFinish: async ({ content: finalContent, reasoning, stats }) => {
+            onFinish: async ({ content: finalContent, reasoning, stats, aborted = false }) => {
                 thinkingMessageId.value = null;
                 const current = (store.value.messages.value ?? []).find((m) => m.id === assistant.id);
-                await store.value.updateMessage(assistant.id, {
-                    content: finalContent,
-                    reasoning: reasoning || null,
-                    mcpCalls: current?.mcpCalls ?? [],
-                    thinkingTrace: current?.thinkingTrace ?? [],
-                    requestPayload: current?.requestPayload ?? requestPayload,
-                    stats: enrichStats({
-                        ...(stats ?? {}),
-                        ...(current?.mcpCalls?.length ? { mcpCalls: current.mcpCalls } : {}),
-                        ...(current?.thinkingTrace?.length ? { thinkingTrace: current.thinkingTrace } : {}),
-                    }),
-                    receivedAt: Date.now(),
-                    error: null,
-                });
+
+                try {
+                    await store.value.updateMessage(assistant.id, {
+                        content: finalContent,
+                        reasoning: reasoning || null,
+                        mcpCalls: current?.mcpCalls ?? [],
+                        thinkingTrace: current?.thinkingTrace ?? [],
+                        requestPayload: current?.requestPayload ?? requestPayload,
+                        stats: enrichStats({
+                            ...(stats ?? {}),
+                            ...(current?.mcpCalls?.length ? { mcpCalls: current.mcpCalls } : {}),
+                            ...(current?.thinkingTrace?.length ? { thinkingTrace: current.thinkingTrace } : {}),
+                        }),
+                        receivedAt: Date.now(),
+                        error: aborted ? INTERRUPTED_MESSAGE : null,
+                    });
+                } catch (error) {
+                    toast.error(error?.message || 'Failed to save the reply.');
+                }
             },
             onError: async ({ message, content: partialContent, reasoning }) => {
                 thinkingMessageId.value = null;
-                await store.value.updateMessage(assistant.id, {
-                    content: partialContent,
-                    reasoning: reasoning || null,
-                    stats: enrichStats(null),
-                    receivedAt: Date.now(),
-                    error: message,
-                });
+
+                try {
+                    await store.value.updateMessage(assistant.id, {
+                        content: partialContent,
+                        reasoning: reasoning || null,
+                        stats: enrichStats(null),
+                        receivedAt: Date.now(),
+                        error: message,
+                    });
+                } catch {
+                    // persist failure already reported by the store
+                }
+
                 toast.error(message);
             },
         });

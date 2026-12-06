@@ -10,6 +10,10 @@ const defaultParams = () => ({
     top_p: 1,
 });
 
+// Server rejects `error` longer than 10 000 chars, which would drop the whole reply.
+const MAX_ERROR_CHARS = 10000;
+const clampError = (error) => (typeof error === 'string' ? error.slice(0, MAX_ERROR_CHARS) : null);
+
 const emptySettings = () => ({
     apiBaseUrl: '',
     hasApiKey: false,
@@ -976,7 +980,7 @@ export function useAccountChatStore(initialProps = {}) {
                     ...(pending.mcpCalls ? { mcpCalls: pending.mcpCalls } : {}),
                     ...(pending.thinkingTrace ? { thinkingTrace: pending.thinkingTrace } : {}),
                 },
-                error: pending.error ?? null,
+                error: clampError(pending.error),
                 model: pending.model ?? null,
                 params: pending.params ?? state.activeConversation?.params ?? defaultParams(),
                 sent_at: pending.sentAt ?? null,
@@ -1013,7 +1017,7 @@ export function useAccountChatStore(initialProps = {}) {
             content: message.content,
             reasoning: message.reasoning ?? null,
             stats: message.stats ?? null,
-            error: message.error ?? null,
+            error: clampError(message.error),
             model: message.model ?? null,
             params: message.params ?? null,
             sent_at: message.sentAt ?? null,
