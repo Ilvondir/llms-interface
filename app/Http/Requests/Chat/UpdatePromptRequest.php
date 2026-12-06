@@ -74,7 +74,7 @@ class UpdatePromptRequest extends FormRequest
             return;
         }
 
-        $encoded = json_encode($this->input($field));
+        $encoded = json_encode($this->input($field), JSON_UNESCAPED_SLASHES);
 
         if ($encoded !== false && preg_match('#data:image/[a-z+.-]+;base64,#i', $encoded) === 1) {
             $validator->errors()->add($field, "The {$field} field must not contain raw image data.");
